@@ -27,6 +27,11 @@ st.markdown("""
 }
 </style>
 """, unsafe_allow_html=True)
+[data-testid="stAppDeployButton"],
+[data-testid="stStatusWidget"],
+.stDeployButton {
+    display: none !important;
+}
 
 
 FRESHNESS = ["Fit for Consumption (Safe)", "Unfit for Consumption (Spoiled / Risk Detected)"]
