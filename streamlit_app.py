@@ -12,6 +12,23 @@ from fpdf import FPDF
 
 st.set_page_config(page_title="SafeBite Food Safety Inspector", page_icon="🛡️", layout="centered")
 
+st.set_option("client.toolbarMode", "minimal")
+
+st.markdown("""
+<style>
+#MainMenu, footer, header {
+    display: none !important;
+}
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"],
+.stDeployButton {
+    display: none !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
 FRESHNESS = ["Fit for Consumption (Safe)", "Unfit for Consumption (Spoiled / Risk Detected)"]
 
 # Food verification model using pretrained MobileNetV3
