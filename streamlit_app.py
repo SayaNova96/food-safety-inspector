@@ -19,133 +19,40 @@ st.set_page_config(
 
 st.set_option("client.toolbarMode", "minimal")
 
-# PREMIUM GREEN AND WHITE DESIGN
 st.markdown("""
 <style>
-:root {
-    --sb-green: #16865b;
-    --sb-green-dark: #106b49;
-    --sb-ink: #14231d;
-    --sb-muted: #64756d;
-    --sb-bg: #f4faf6;
+#MainMenu, footer, header {
+    display: none !important;
 }
-
-html, body, [data-testid="stAppViewContainer"] {
-    background: var(--sb-bg) !important;
-    color: var(--sb-ink) !important;
-}
-
-[data-testid="stHeader"] {
-    background: transparent !important;
-}
-
-#MainMenu, footer, header,
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
 [data-testid="stStatusWidget"],
 .stDeployButton {
-    visibility: hidden !important;
-    height: 0 !important;
-}
-
-.block-container {
-    max-width: 760px !important;
-    padding: 1.5rem 1.1rem 5rem !important;
-}
-
-h1, h2, h3 {
-    color: var(--sb-ink) !important;
-    font-weight: 800 !important;
-}
-
-p, label {
-    color: var(--sb-muted) !important;
-}
-
-[data-testid="stFileUploader"],
-[data-testid="stCameraInput"] {
-    background: white !important;
-    border: 1px solid #dcebe2 !important;
-    border-radius: 20px !important;
-    padding: .7rem !important;
-    box-shadow: 0 5px 18px rgba(20,60,40,.055) !important;
-}
-
-[data-testid="stFileUploader"] section,
-[data-testid="stCameraInput"] section {
-    border: 1px dashed #9ccbb1 !important;
-    border-radius: 15px !important;
-    background: #f8fcf9 !important;
-}
-
-.stButton > button,
-.stDownloadButton > button {
-    background: var(--sb-green) !important;
-    color: white !important;
-    border: 0 !important;
-    border-radius: 14px !important;
-    min-height: 48px !important;
-    font-weight: 750 !important;
-}
-
-.stButton > button:hover,
-.stDownloadButton > button:hover {
-    background: var(--sb-green-dark) !important;
-    color: white !important;
-}
-
-[data-testid="stMetric"] {
-    background: white !important;
-    border: 1px solid #dcebe2 !important;
-    border-radius: 18px !important;
-    padding: 1rem !important;
-}
-
-[data-testid="stAlert"] {
-    border-radius: 16px !important;
-}
-
-[data-testid="stImage"] img {
-    border-radius: 18px !important;
-}
-
-hr {
-    border-color: #dcebe2 !important;
-}
-
-@media(max-width:600px) {
-    .block-container {
-        padding: 1.1rem .85rem 4rem !important;
-    }
+    display: none !important;
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# FOOD CLASSIFICATION
 FRESHNESS = [
     "Fit for Consumption (Safe)",
     "Unfit for Consumption (Spoiled / Risk Detected)"
 ]
 
 
+# FOOD DETECTION MODEL
 @st.cache_resource
 def load_food_detector():
-
     weights = models.MobileNet_V3_Small_Weights.DEFAULT
     model = models.mobilenet_v3_small(weights=weights)
     model.eval()
-
     categories = weights.meta["categories"]
-
     return model, categories
 
 
-# QUALITY MODEL
+# FOOD QUALITY MODEL
 class MultiTaskFoodModel(nn.Module):
-
     def __init__(self, num_cuisines=7, num_freshness=2):
-
         super().__init__()
 
         self.backbone = models.mobilenet_v3_small(
@@ -153,17 +60,13 @@ class MultiTaskFoodModel(nn.Module):
         )
 
         in_features = self.backbone.classifier[0].in_features
-
         self.backbone.classifier = nn.Identity()
 
         self.cuisine_head = nn.Linear(in_features, num_cuisines)
-
         self.freshness_head = nn.Linear(in_features, num_freshness)
 
     def forward(self, x):
-
         features = self.backbone(x)
-
         return (
             self.cuisine_head(features),
             self.freshness_head(features)
@@ -172,15 +75,11 @@ class MultiTaskFoodModel(nn.Module):
 
 @st.cache_resource
 def load_quality_model():
-
     model = MultiTaskFoodModel()
-
     weights_path = "multitask_food_weights.pth"
 
     if os.path.exists(weights_path):
-
         try:
-
             state = torch.load(weights_path, map_location="cpu")
 
             if isinstance(state, dict) and "state_dict" in state:
@@ -192,7 +91,6 @@ def load_quality_model():
             pass
 
     model.eval()
-
     return model
 
 
@@ -211,6 +109,7 @@ transform = transforms.Compose([
 ])
 
 
+# FOOD KEYWORDS
 FOOD_KEYWORDS = {
     "food", "dish", "meal", "soup", "curry", "pizza", "burger",
     "bread", "fruit", "vegetable", "meat", "poultry", "chicken",
@@ -224,29 +123,25 @@ FOOD_KEYWORDS = {
 }
 
 
-# VERIFY FOOD IMAGE
 def verify_is_food(tensor_img):
 
     with torch.no_grad():
-
         logits = detector_model(tensor_img)
-
         probs = torch.softmax(logits, dim=1)[0]
-
         top_indices = torch.topk(probs, k=5).indices.tolist()
 
     for idx in top_indices:
-
         label = imagenet_classes[idx].lower().replace("_", " ")
 
         for kw in FOOD_KEYWORDS:
-
             if kw in label:
                 return True, label
 
-    detected_label = imagenet_classes[
-        top_indices[0]
-    ].lower().replace("_", " ")
+    detected_label = (
+        imagenet_classes[top_indices[0]]
+        .lower()
+        .replace("_", " ")
+    )
 
     return False, detected_label
 
@@ -266,12 +161,7 @@ def analyze_visual_decay(image_pil):
     cmin = np.minimum(np.minimum(r, g), b)
 
     delta = cmax - cmin
-
-    sat = np.where(
-        cmax == 0,
-        0,
-        delta / (cmax + 1e-6)
-    )
+    sat = np.where(cmax == 0, 0, delta / (cmax + 1e-6))
 
     avg_sat = float(np.mean(sat))
 
@@ -283,19 +173,15 @@ def analyze_visual_decay(image_pil):
     spoilage_score = 0.0
 
     if decay_patches > 0.06:
-
         spoilage_score += 0.55
-
         reasons.append(
-            "Concentrated necrotic discoloration or mold patterning detected."
+            "Concentrated discoloration or dark patches detected."
         )
 
     if avg_sat < 0.25:
-
         spoilage_score += 0.35
-
         reasons.append(
-            "Excessive desaturation and loss of surface moisture balance observed."
+            "Low color saturation observed in the image."
         )
 
     return spoilage_score, reasons
@@ -317,7 +203,7 @@ def generate_pdf_report(
     pdf.add_page()
 
     pdf.set_fill_color(30, 41, 59)
-    pdf.rect(0, 0, 210, 36, 'F')
+    pdf.rect(0, 0, 210, 36, "F")
 
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 18)
@@ -334,7 +220,7 @@ def generate_pdf_report(
 
     pdf.cell(
         0, 6,
-        "SafeBite Automated Visual & Microbiological Compliance Inspection",
+        "SafeBite Automated Visual Inspection",
         align="C",
         new_x="LMARGIN",
         new_y="NEXT"
@@ -348,7 +234,8 @@ def generate_pdf_report(
     pdf.set_fill_color(*status_bg)
     pdf.set_draw_color(*status_fg)
     pdf.set_line_width(0.5)
-    pdf.rect(15, 42, 180, 16, 'DF')
+
+    pdf.rect(15, 42, 180, 16, "DF")
 
     pdf.set_xy(15, 44)
     pdf.set_text_color(*status_fg)
@@ -357,7 +244,7 @@ def generate_pdf_report(
     summary_text = (
         "PASSED: Fit for Consumption"
         if is_fit
-        else "VIOLATION: Unfit / Spoilage Detected"
+        else "WARNING: Unfit / Spoilage Risk"
     )
 
     pdf.cell(
@@ -380,15 +267,12 @@ def generate_pdf_report(
         new_y="NEXT"
     )
 
-    pdf.set_draw_color(226, 232, 240)
-    pdf.set_line_width(0.2)
-
     metadata = [
         ("Audit Reference ID", str(audit_id)),
         ("Inspection Timestamp", str(timestamp)),
         ("Freshness Verdict", verdict_str),
         ("Analysis Confidence", f"{conf_score:.1f}%"),
-        ("Regulatory Standard", "FSSAI / Codex Alimentarius Visual Norms")
+        ("Inspection Type", "Visual Image Screening")
     ]
 
     for label, val in metadata:
@@ -397,7 +281,12 @@ def generate_pdf_report(
         pdf.set_font("Helvetica", "B", 10)
         pdf.set_text_color(71, 85, 105)
 
-        pdf.cell(55, 8, f"  {label}", border=1, fill=True)
+        pdf.cell(
+            55, 8,
+            f"  {label}",
+            border=1,
+            fill=True
+        )
 
         pdf.set_fill_color(255, 255, 255)
         pdf.set_font("Helvetica", "", 10)
@@ -429,7 +318,6 @@ def generate_pdf_report(
     img_buf.seek(0)
 
     current_y = pdf.get_y()
-
     pdf.image(img_buf, x=15, y=current_y, w=75)
     pdf.set_y(current_y + 60)
 
@@ -440,7 +328,7 @@ def generate_pdf_report(
 
     pdf.cell(
         0, 8,
-        "Diagnostic Observations & Corrective Actions:",
+        "Visual Observations:",
         new_x="LMARGIN",
         new_y="NEXT"
     )
@@ -449,25 +337,19 @@ def generate_pdf_report(
     pdf.set_text_color(51, 65, 85)
 
     if is_fit:
-
         diagnostics = (
-            "- Surface pigmentation and structural integrity meet freshness baselines.\n"
-            "- No pathogenic microbial biofilm, fungal spores, or moisture separation detected.\n"
-            "- Sample is approved for culinary preparation and consumption."
+            "The visual screening did not flag the sample. "
+            "This result does not confirm microbiological safety."
         )
-
     else:
-
-        obs_text = (
-            " ".join(reasons)
-            if reasons
-            else "Surface color decay and structural degradation present."
+        obs_text = " ".join(reasons) if reasons else (
+            "Visual discoloration detected."
         )
 
         diagnostics = (
-            f"- Primary Finding: {obs_text}\n"
-            "- Risk Assessment: Microbiological proliferation and rancidity exceed safe thresholds.\n"
-            "- Recommended Action: Quarantine sample and dispose of batch according to hygiene regulations."
+            f"Visual observations: {obs_text}\n"
+            "Please avoid consuming questionable food. "
+            "Image analysis cannot confirm the presence of microbes."
         )
 
     pdf.multi_cell(180, 6, diagnostics)
@@ -478,17 +360,14 @@ def generate_pdf_report(
 
     pdf.cell(
         0, 5,
-        "Official Record Generated by SafeBite AI Inspection Framework",
+        "Generated by SafeBite Food Safety Inspector",
         align="C"
     )
 
     return bytes(pdf.output())
 
 
-# ==========================================
 # SESSION STORAGE
-# ==========================================
-
 if "safe_bite_report" not in st.session_state:
     st.session_state.safe_bite_report = None
 
@@ -499,42 +378,26 @@ if "safe_bite_image" not in st.session_state:
     st.session_state.safe_bite_image = None
 
 
-# ==========================================
 # APP HEADER
-# ==========================================
+with st.container(border=True):
 
-st.markdown("""
-<div style="
-    background: linear-gradient(135deg, #e4f5eb, #f7fcf8);
-    border: 1px solid #d5eadc;
-    border-radius: 22px;
-    padding: 22px 20px;
-    margin-bottom: 18px;
-">
-    <div style="font-size:13px;font-weight:700;color:#16865b;
-                letter-spacing:1.4px;">
-        FOOD QUALITY & SAFETY
-    </div>
+    st.caption("FOOD QUALITY & SAFETY")
 
-    <div style="font-size:30px;font-weight:850;color:#14231d;
-                line-height:1.15;margin-top:5px;">
-        🛡️ SafeBite Inspector
-    </div>
+    st.title("🛡️ SafeBite Inspector")
 
-    <div style="font-size:14px;color:#64756d;margin-top:8px;">
-        Automated Food Quality, Safety & Hygiene Inspection
-    </div>
-</div>
-""", unsafe_allow_html=True)
+    st.write(
+        "Automated Food Quality, Safety & Hygiene Inspection"
+    )
 
 
-# ==========================================
 # NAVIGATION
-# ==========================================
-
 page = st.radio(
     "Navigation",
-    ["🏠 Home", "📷 Camera & Upload", "📄 Reports"],
+    [
+        "🏠 Home",
+        "📷 Camera & Upload",
+        "📄 Reports"
+    ],
     horizontal=True,
     label_visibility="collapsed",
     key="safe_bite_navigation"
@@ -543,58 +406,34 @@ page = st.radio(
 st.divider()
 
 
-# ==========================================
 # HOME PAGE
-# ==========================================
-
 if page == "🏠 Home":
 
     st.subheader("Welcome to SafeBite")
 
     st.write(
-        "Inspect a food sample using your camera or upload an existing image. "
-        "Your latest inspection result and PDF report will be available in Reports."
+        "Inspect a food sample using your camera or upload "
+        "an existing image. Your latest inspection result "
+        "and PDF report will be available in Reports."
     )
 
     col1, col2 = st.columns(2)
 
     with col1:
-
-        st.markdown("""
-        <div style="background:white;border:1px solid #dcebe2;
-                    border-radius:18px;padding:18px;min-height:145px;">
-
-            <div style="font-size:28px;">📷</div>
-
-            <div style="font-size:17px;font-weight:800;color:#14231d;">
-                Camera Inspection
-            </div>
-
-            <div style="font-size:13px;color:#64756d;margin-top:6px;">
-                Open the camera only when you choose the Camera section.
-            </div>
-
-        </div>
-        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("### 📷 Camera Inspection")
+            st.write(
+                "Open the camera only when you choose "
+                "the Camera & Upload section."
+            )
 
     with col2:
-
-        st.markdown("""
-        <div style="background:white;border:1px solid #dcebe2;
-                    border-radius:18px;padding:18px;min-height:145px;">
-
-            <div style="font-size:28px;">📄</div>
-
-            <div style="font-size:17px;font-weight:800;color:#14231d;">
-                Inspection Reports
-            </div>
-
-            <div style="font-size:13px;color:#64756d;margin-top:6px;">
-                View your latest result and download its PDF report.
-            </div>
-
-        </div>
-        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("### 📄 Inspection Reports")
+            st.write(
+                "View your latest result and download "
+                "its PDF report."
+            )
 
     st.markdown("### How it works")
 
@@ -611,10 +450,7 @@ if page == "🏠 Home":
     )
 
 
-# ==========================================
-# CAMERA AND UPLOAD PAGE
-# ==========================================
-
+# CAMERA & UPLOAD PAGE
 elif page == "📷 Camera & Upload":
 
     st.subheader("Food Sample")
@@ -706,7 +542,6 @@ elif page == "📷 Camera & Upload":
 
                         is_fit = True
                         f_pred = FRESHNESS[0]
-
                         final_conf = model_conf * 100
 
                 audit_id = str(uuid.uuid4())[:8].upper()
@@ -744,24 +579,24 @@ elif page == "📷 Camera & Upload":
                     quality=90
                 )
 
-                st.session_state.safe_bite_image = image_buffer.getvalue()
+                st.session_state.safe_bite_image = (
+                    image_buffer.getvalue()
+                )
 
                 st.success(
-                    "Inspection completed. Open the Reports section "
+                    "Inspection completed. Open Reports "
                     "to view the result and download the PDF."
                 )
 
     else:
 
         st.info(
-            "No image selected yet. Use the camera or upload an image to begin."
+            "No image selected yet. Use the camera or "
+            "upload an image to begin."
         )
 
 
-# ==========================================
 # REPORTS PAGE
-# ==========================================
-
 elif page == "📄 Reports":
 
     st.subheader("Inspection Reports")
@@ -792,8 +627,8 @@ elif page == "📄 Reports":
             st.success("✅ FIT / SAFE")
 
             st.markdown(
-                "**Result:** Fit for Consumption (Safe). "
-                "The visual inspection did not flag the sample."
+                "**Result:** Visual screening did not flag the sample. "
+                "This is not a guarantee of food safety."
             )
 
         else:
@@ -801,8 +636,9 @@ elif page == "📄 Reports":
             st.error("⚠️ UNFIT / SPOILAGE RISK")
 
             st.markdown(
-                "**Result:** Unfit for Consumption / Spoilage Risk Detected. "
-                "Do not rely on an image-only assessment to determine food safety."
+                "**Result:** Visual spoilage risk detected. "
+                "Do not rely on an image-only assessment "
+                "to determine food safety."
             )
 
         st.metric(
@@ -831,7 +667,9 @@ elif page == "📄 Reports":
             st.download_button(
                 label="⬇️ Download Inspection Report (PDF)",
                 data=st.session_state.safe_bite_pdf,
-                file_name=f"SafeBite_Audit_{report['audit_id']}.pdf",
+                file_name=(
+                    f"SafeBite_Audit_{report['audit_id']}.pdf"
+                ),
                 mime="application/pdf",
                 use_container_width=True
             )
